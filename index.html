@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Le Chat Chevalier - Forêt Procédurale</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0a0a0a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            width: 100vw;
+            height: 100vh;
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            z-index: 10;
+        }
+        #health-bar {
+            width: 200px;
+            height: 20px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid white;
+        }
+        #health-fill {
+            width: 100%;
+            height: 100%;
+            background: #ff4444;
+            transition: width 0.3s;
+        }
+        #game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            display: none;
+            background: rgba(0,0,0,0.8);
+            padding: 50px;
+            border: 4px solid white;
+            z-index: 20;
+        }
+        #pause-menu button {
+            padding: 15px 30px;
+            font-size: 24px;
+            cursor: pointer;
+            background: #fff;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 20px;
+            cursor: pointer;
+            background: white;
+            border: none;
+            border-radius: 5px;
+        }
+        #inventory-container {
+            margin-top: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border: 2px solid white;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <h1 id="game-title">Le Chat Chevalier</h1>
+        <div id="health-bar"><div id="health-fill"></div></div>
+        <div id="gold-display" style="color: #ffcc00; font-weight: bold; font-size: 1.2em;">Or: 0</div>
+        <div id="potion-display" style="color: #ff4444; font-weight: bold; font-size: 1.2em;">Potions: 0</div>
+        <div id="sword-display" style="color: #ffffff; font-weight: bold; font-size: 1.2em;">Épée: Épée en bois</div>
+        <div id="inventory-container">
+            <div style="font-size: 0.9em; border-bottom: 1px solid white; margin-bottom: 5px;">Inventaire</div>
+            <div id="inventory-list" style="font-size: 0.8em;"></div>
+        </div>
+        <p style="font-size: 1.1em;">ZQSD pour se déplacer | E pour attaquer | F pour potion | G pour épée | I pour inventaire</p>
+    </div>
+
+    <div id="game-over">
+        <h1 style="font-size: 64px;">GAME OVER</h1>
+        <p style="font-size: 24px;">Le chat a été vaincu...</p>
+        <button onclick="location.reload()" style="padding: 20px 40px; font-size: 30px; background: white; border: none; cursor: pointer;">Recommencer</button>
+    </div>
+
+    <div id="pause-menu" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.95); color: white; padding: 50px; border: 4px solid white; text-align: center; z-index: 30; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.8);">
+        <h1 style="font-size: 64px; margin-bottom: 30px; text-shadow: 2px 2px 10px rgba(255,255,255,0.3);">PAUSE</h1>
+        <div style="font-size: 32px; margin-bottom: 20px; line-height: 1.6;">
+            Niveau: <span id="pause-level">1</span><br>
+            Santé: <span id="pause-health">100</span><br>
+            XP: <span id="pause-xp">0</span><br>
+            Or: <span id="pause-gold">0</span><br>
+            Potions: <span id="pause-potions">0</span><br>
+            Épée: <span id="pause-sword">Épée en bois</span>
+        </div>
+        <br>
+        <button id="resume-btn" style="background: #44bb44; color: white; font-size: 32px; padding: 15px 40px; border: none; border-radius: 10px; cursor: pointer; margin-bottom: 15px;">REPRENDRE</button>
+        <button onclick="location.reload()" style="background: #cc4444; color: white; font-size: 32px; padding: 15px 40px; border: none; border-radius: 10px; cursor: pointer;">QUITTER</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>
