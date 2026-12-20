@@ -1,24 +1,37 @@
-const vertexShader = `
-    varying vec2 vUv;
-    varying float vDist;
-    uniform float uTime;
-    uniform float uWindStrength;
+// Wind sway for standard three.js materials (grass, foliage).
+//
+// Instead of writing a full ShaderMaterial (and losing lights/shadows/fog),
+// we patch the built-in shader with onBeforeCompile and only bend vertices.
+// The bend grows with the vertex height, so the base of a plant stays put.
+//
+//   const mat = new THREE.MeshLambertMaterial({ color: 0x00ff00 });
+//   applyWind(mat, 0.15);   // strength in world units per unit of height
+import { GLOBAL_UNIFORMS } from './uniforms.js';
 
-    void main() {
-        vUv = uv;
-        vec3 pos = position;
-        
-        // Only move top part of the grass
-        float wave = sin(pos.x * 2.0 + uTime * 2.0) * cos(pos.z * 2.0 + uTime * 1.5) * uWindStrength;
-        pos.x += wave * (pos.y > 0.0 ? 1.0 : 0.0);
-        
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-    }
-`;
-
-const fragmentShader = `
-    varying vec2 vUv;
-    void main() {
-        gl_FragColor = vec4(0.2, 0.6, 0.2, 1.0); // Green
-    }
-`;
+export function applyWind(material, strength = 0.1) {
+    material.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = GLOBAL_UNIFORMS.uTime;
+        shader.uniforms.uWindStrength = { value: strength };
+        shader.vertexShader = shader.vertexShader
+            .replace(
+                '#include <common>',
+                '#include <common>\nuniform float uTime;\nuniform float uWindStrength;',
+            )
+            .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                vec2 anchor = vec2(0.0);
+                #ifdef USE_INSTANCING
+                    anchor = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
+                #endif
+                float h = max(position.y, 0.0);
+                float sway = sin(uTime * 1.6 + anchor.x * 0.35 + anchor.y * 0.25)
+                           + 0.4 * sin(uTime * 3.1 + anchor.x * 0.9);
+                transformed.x += sway * uWindStrength * h;
+                transformed.z += sway * uWindStrength * 0.5 * h;`,
+            );
+    };
+    // Tell three.js the program differs from an unpatched material of the same type.
+    material.customProgramCacheKey = () => `wind-${strength}`;
+    return material;
+}

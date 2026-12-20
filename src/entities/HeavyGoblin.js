@@ -1,27 +1,28 @@
+// Heavy goblin: slow, tough, hits hard (bigger screen shake via stats.SHAKE).
+// Uses the default melee combat() of Goblin; only the stats and the look differ.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { Goblin } from './Goblin.js';
 
+const HELMET_GEO = new THREE.BoxGeometry(0.54, 0.18, 0.5).translate(0, 1.38, 0);
+const HORN_GEO = new THREE.ConeGeometry(0.06, 0.25, 4);
+const METAL_MAT = new THREE.MeshLambertMaterial({ color: 0x78909c });
+
 export class HeavyGoblin extends Goblin {
-    constructor(scene, x, z) {
-        super(scene, x, z);
-        // Heavy has much more health but is slower
-        this.health = CONFIG.GOBLIN_HEALTH * 2.0;
-        this.maxHealth = this.health;
-        this.radius = CONFIG.GOBLIN_RADIUS * 1.3;
-        
-        // Visual distinction: larger and wider
-        this.mesh.scale.set(1.5, 1.0, 1.5);
-        this.mesh.material.color.set(0x555555);
+    constructor(scene, x, z, playerLevel = 1) {
+        super(scene, x, z, playerLevel, CONFIG.ENEMIES.heavy);
+        this.type = 'heavy';
     }
 
-    update(playerPos, playerLevel) {
-        super.update(playerPos, playerLevel);
-        
-        // Heavy goblin is slower
-        if (this.mesh.position.distanceTo(playerPos) > this.radius) {
-            const dir = new THREE.Vector3().subVectors(playerPos, this.mesh.position).normalize();
-            this.mesh.position.add(dir.multiplyScalar(0.04)); // Slower than normal goblin
+    decorate(model) {
+        const helmet = new THREE.Mesh(HELMET_GEO, METAL_MAT);
+        helmet.castShadow = true;
+        model.add(helmet);
+        for (const side of [-1, 1]) {
+            const horn = new THREE.Mesh(HORN_GEO, METAL_MAT);
+            horn.position.set(side * 0.22, 1.55, 0);
+            model.add(horn);
         }
+        this.weapon.scale.set(1.8, 1.8, 1.2); // bigger club
     }
 }

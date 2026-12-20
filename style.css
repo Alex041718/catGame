@@ -1,35 +1,165 @@
+/* All styles of the game. index.html contains no inline style. */
+
 body {
     margin: 0;
-    padding: 0;
     overflow: hidden;
-    background-color: #0a0a0a;
+    background: #0a0a0a;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #fff;
+    user-select: none;
 }
 
 canvas {
     display: block;
-    image-rendering: pixelated;
     width: 100vw;
     height: 100vh;
+    image-rendering: pixelated; /* keeps the low-res render crisp (see CONFIG.PIXEL_SCALE) */
 }
 
-#ui {
+.hidden { display: none !important; }
+
+/* ---------------------------------------------------------------- HUD */
+
+#hud {
     position: absolute;
-    top: 20px;
-    left: 20px;
-    color: white;
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    pointer-events: none;
+    text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.8);
+    font-weight: bold;
+    line-height: 1.5;
+}
+
+.bar {
+    position: relative;
+    width: 220px;
+    height: 20px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 2px solid #fff;
+    margin-bottom: 4px;
+}
+.bar.small { height: 8px; }
+#health-fill { height: 100%; width: 100%; background: #e53935; transition: width 0.2s; }
+#xp-fill { height: 100%; width: 0; background: #42a5f5; transition: width 0.2s; }
+#health-text {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.gold { color: #ffcc00; }
+.potion { color: #ff6b81; }
+.highlight { color: #7cff7c; }
+
+#controls {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    padding: 6px 14px;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 6px;
+    font-size: 13px;
+    white-space: nowrap;
     pointer-events: none;
 }
 
-#health-bar {
-    width: 200px;
-    height: 20px;
-    background: rgba(255,255,255,0.2);
-    border: 2px solid white;
+#toast {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    padding: 8px 18px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 2px solid #fff;
+    border-radius: 6px;
+    font-size: 18px;
+    font-weight: bold;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+}
+#toast.visible { opacity: 1; }
+
+.panel {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 12;
+    min-width: 240px;
+    padding: 12px 16px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 2px solid #fff;
+    border-radius: 8px;
+}
+.panel h3 { margin: 0 0 8px; }
+.panel ul { list-style: none; margin: 0; padding: 0; line-height: 1.6; }
+.panel li.section { margin-top: 8px; border-bottom: 1px solid #fff; font-weight: bold; }
+.panel li.locked { color: #888; }
+
+#debug {
+    position: absolute;
+    bottom: 50px;
+    right: 12px;
+    z-index: 12;
+    padding: 6px 10px;
+    background: rgba(0, 0, 0, 0.6);
+    font: 12px monospace;
+    white-space: pre;
 }
 
-#health-fill {
+/* ------------------------------------------------------------ overlays */
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.menu {
+    min-width: 320px;
+    padding: 40px 50px;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.9);
+    border: 4px solid #fff;
+    border-radius: 14px;
+    font-size: 20px;
+    line-height: 1.6;
+}
+.menu h1 { margin: 0 0 16px; font-size: 52px; }
+.menu .hint { font-size: 14px; color: #aaa; }
+
+.btn {
+    display: block;
     width: 100%;
-    height: 100%;
-    background: #ff4444;
+    margin-top: 14px;
+    padding: 12px 30px;
+    font-size: 24px;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #fff;
+    color: #000;
+}
+.btn.green { background: #43a047; color: #fff; }
+.btn.red { background: #c62828; color: #fff; }
+.btn:hover { filter: brightness(1.15); }
+
+#fade {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
 }

@@ -1,92 +1,121 @@
+// =============================================================================
+// Renderer.js — scene, isometric camera, lights, atmosphere, screen shake.
+//
+// The camera is ORTHOGRAPHIC and placed at focus + CAMERA.OFFSET (20,20,20),
+// looking at the focus point. That alone gives the isometric view:
+// the world itself stays flat (ground on the XZ plane, y = up).
+// =============================================================================
 import * as THREE from 'three';
-import { waterVertexShader, waterFragmentShader } from '../shaders/water.js';
+import { CONFIG } from '../config.js';
+import { damp } from '../core/math.js';
+import { GLOBAL_UNIFORMS } from '../shaders/uniforms.js';
 
 export class Renderer {
-    constructor() {
+    constructor(container = document.body) {
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x1a2a1a);
-        this.scene.fog = new THREE.Fog(0x1a2a1a, 20, 100);
-        
-        const aspect = window.innerWidth / window.innerHeight;
-        this.camera = new THREE.OrthographicCamera(
-            -aspect * 10, aspect * 10, 
-            aspect * 10, -aspect * 10, 
-            0.1, 1000
-        );
-        
-        this.camera.position.set(20, 20, 20);
-        this.camera.lookAt(0, 0, 0);
-        
+        const atmo = CONFIG.ATMOSPHERE.forest;
+        this.scene.background = new THREE.Color(atmo.color);
+        this.scene.fog = new THREE.Fog(atmo.color, atmo.near, atmo.far);
+
+        // ---- Camera ----
+        this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+        this.offset = new THREE.Vector3(CONFIG.CAMERA.OFFSET.x, CONFIG.CAMERA.OFFSET.y, CONFIG.CAMERA.OFFSET.z);
+        this.focus = new THREE.Vector3(0, 0, 0);
+        this.shakeAmount = 0;
+
+        // ---- WebGL ----
         this.renderer = new THREE.WebGLRenderer({ antialias: false });
-        this.renderer.setPixelRatio(1);
-        document.body.appendChild(this.renderer.domElement);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFShadowMap;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container.appendChild(this.renderer.domElement);
 
-        // FIX: Ensure the renderer size is set correctly on init
-        this.onWindowResize();
+        // ---- Lights ----
+        this.hemiLight = new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.6);
+        this.scene.add(this.hemiLight);
 
-        this.ambientLight = new THREE.AmbientLight(0x404040, 1.0);
-        this.scene.add(this.ambientLight);
+        this.sunOffset = new THREE.Vector3(14, 30, 8);
+        this.sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
+        this.sun.castShadow = true;
+        const sc = this.sun.shadow.camera;
+        sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 90;
+        this.sun.shadow.mapSize.set(2048, 2048);
+        this.sun.shadow.bias = -0.0005;
+        this.sun.shadow.normalBias = 0.03;
+        this.scene.add(this.sun);
+        this.scene.add(this.sun.target); // the target must be in the scene to follow the focus
 
-        this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.5);
-        this.sunLight.position.set(10, 30, 10);
-        this.sunLight.castShadow = true;
-        
-        this.sunLight.shadow.camera.left = -50;
-        this.sunLight.shadow.camera.right = 50;
-        this.sunLight.shadow.camera.top = 50;
-        this.sunLight.shadow.camera.bottom = -50;
-        this.sunLight.shadow.mapSize.width = 1024;
-        this.sunLight.shadow.mapSize.height = 1024;
-        
-        this.scene.add(this.sunLight);
-
-        this.clock = new THREE.Clock();
-        
-        // Camera Shake state
-        this.shakeIntensity = 0;
-
-        // Fade Effect - Removed for debugging
+        this.onResize = this.onResize.bind(this);
+        window.addEventListener('resize', this.onResize);
+        this.onResize();
+        this.updateCamera();
     }
 
-    shake() {
-        this.shakeIntensity = 0.5;
-    }
-
-    shake() {
-        this.shakeIntensity = 0.5;
-    }
-
-    onWindowResize() {
-        const aspect = window.innerWidth / window.innerHeight;
-        this.camera.left = -aspect * 10;
-        this.camera.right = aspect * 10;
-        this.camera.top = aspect * 10;
-        this.camera.bottom = -aspect * 10;
+    onResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / h;
+        const halfH = CONFIG.CAMERA.VIEW_HEIGHT / 2;
+        // Orthographic frustum: the ASPECT only widens left/right, never top/bottom.
+        this.camera.left = -halfH * aspect;
+        this.camera.right = halfH * aspect;
+        this.camera.top = halfH;
+        this.camera.bottom = -halfH;
         this.camera.updateProjectionMatrix();
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
+
+        // Render at a lower resolution and let CSS upscale it (image-rendering: pixelated).
+        this.renderer.setPixelRatio((window.devicePixelRatio || 1) / CONFIG.PIXEL_SCALE);
+        this.renderer.setSize(w, h);
     }
 
-    add(obj) {
-        this.scene.add(obj);
+    add(object) {
+        this.scene.add(object);
     }
 
-    render() {
-        const elapsed = this.clock.getElapsedTime();
-        
-        // Handle Camera Shake
-        if (this.shakeIntensity > 0) {
-            this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
-            this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
-            this.shakeIntensity *= 0.9; // Decay
-            if (this.shakeIntensity < 0.01) this.shakeIntensity = 0;
+    shake(amount = 0.3) {
+        this.shakeAmount = Math.max(this.shakeAmount, amount);
+    }
+
+    // Smoothly moves the camera (and the shadow-casting sun) towards `target`.
+    follow(target, dt, snap = false) {
+        if (snap) {
+            this.focus.set(target.x, 0, target.z);
+        } else {
+            const speed = CONFIG.CAMERA.FOLLOW_SPEED;
+            this.focus.x = damp(this.focus.x, target.x, speed, dt);
+            this.focus.z = damp(this.focus.z, target.z, speed, dt);
         }
+        this.shakeAmount = damp(this.shakeAmount, 0, 10, dt);
+        if (this.shakeAmount < 0.01) this.shakeAmount = 0;
+        this.updateCamera();
+    }
 
-        this.scene.traverse((obj) => {
-            if (obj.material && obj.material.type === 'ShaderMaterial' && obj.material.uniforms && obj.material.uniforms.uTime) {
-                obj.material.uniforms.uTime.value = elapsed;
-            }
-        });
+    updateCamera() {
+        // Shake is an OFFSET recomputed every frame: the camera never drifts.
+        const sx = (Math.random() - 0.5) * this.shakeAmount;
+        const sz = (Math.random() - 0.5) * this.shakeAmount;
+        this.camera.position.copy(this.focus).add(this.offset);
+        this.camera.position.x += sx;
+        this.camera.position.z += sz;
+        this.camera.lookAt(this.focus.x + sx, 0, this.focus.z + sz);
 
+        this.sun.position.copy(this.focus).add(this.sunOffset);
+        this.sun.target.position.copy(this.focus);
+    }
+
+    // Blends fog and background towards the atmosphere of a biome ('forest' | 'swamp' | 'snow').
+    setAtmosphere(biomeName, dt) {
+        const target = CONFIG.ATMOSPHERE[biomeName] ?? CONFIG.ATMOSPHERE.forest;
+        const t = 1 - Math.exp(-1.5 * dt);
+        const targetColor = new THREE.Color(target.color);
+        this.scene.fog.color.lerp(targetColor, t);
+        this.scene.background.copy(this.scene.fog.color);
+        this.scene.fog.near += (target.near - this.scene.fog.near) * t;
+        this.scene.fog.far += (target.far - this.scene.fog.far) * t;
+    }
+
+    render(elapsedSeconds) {
+        GLOBAL_UNIFORMS.uTime.value = elapsedSeconds;
         this.renderer.render(this.scene, this.camera);
     }
 }
