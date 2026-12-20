@@ -163,10 +163,11 @@ export class Game {
         }
         this.elapsed += dt;
 
+        this.updatePlayerScreenPosition();
         this.handlePlayerActions();
         this.player.update(dt, this.input, this.world, this.audio, this.particles);
         this.updateRegeneration(dt);
-        if (this.input.isDown('KeyE', 'Space') && this.player.tryAttack()) {
+        if ((this.input.isDown('KeyE', 'Space') || this.input.mouseLeftJustPressed) && this.player.tryAttack()) {
             this.audio.playSwing();
             this.resolvePlayerAttack();
         }
@@ -182,6 +183,15 @@ export class Game {
         this.hud.update(this.player);
 
         if (this.player.isDead) this.gameOver();
+    }
+
+    // Project the player position to screen pixels so Input can measure the
+    // mouse distance to the cat while the right button is held.
+    updatePlayerScreenPosition() {
+        const v = new THREE.Vector3(this.player.position.x, 0, this.player.position.z);
+        v.project(this.renderer.camera);
+        this.input.playerScreen.x = (v.x + 1) * 0.5 * window.innerWidth;
+        this.input.playerScreen.y = (1 - v.y) * 0.5 * window.innerHeight;
     }
 
     // ---------------------------------------------------------------- input

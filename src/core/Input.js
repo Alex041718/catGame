@@ -9,11 +9,21 @@
 //   input.endFrame()          -> must be called once at the END of every frame
 
 const PREVENT_DEFAULT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+// Cursor closer than this (pixels) to the cat produces no movement.
+const MOUSE_DEAD_ZONE_SQ = 24 * 24;
 
 export class Input {
     constructor(target = window) {
         this.down = new Set();
         this.pressed = new Set();
+
+        // Mouse state (screen pixels; sy grows downward).
+        this.mouseX = 0;
+        this.mouseY = 0;
+        this.mouseRight = false;   // right button held -> move the cat
+        this.mouseLeftJustPressed = false; // left click -> attack (one frame)
+        // Player position on screen in pixels; set by Game every frame.
+        this.playerScreen = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 
         target.addEventListener('keydown', (e) => {
             if (PREVENT_DEFAULT.has(e.code)) e.preventDefault();
@@ -25,6 +35,42 @@ export class Input {
         });
         // Releasing keys while the tab is unfocused would leave them "stuck".
         target.addEventListener('blur', () => this.down.clear());
+
+        // ---- Mouse ----
+        // Hold the right button and move the mouse: the cat walks towards the cursor.
+        // Left click: attack.
+        window.addEventListener('mousemove', (e) => {
+            this.mouseX = e.clientX;
+            this.mouseY = e.clientY;
+        });
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 2) this.mouseRight = true;
+            if (e.button === 0) this.mouseLeftJustPressed = true;
+        });
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 2) this.mouseRight = false;
+        });
+        // The right button would otherwise open the browser context menu.
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+        window.addEventListener('blur', () => { this.mouseRight = false; });
+    }
+
+    // Returns the world movement direction produced by the mouse, or null when
+    // there is no mouse movement (cursor inside the dead zone around the cat).
+    // Uses the same screen-relative basis as getMoveVector():
+    //   screen right = world (+1, -1)/sqrt(2), screen up = world (-1, -1)/sqrt(2)
+    mouseMoveVector() {
+        if (!this.mouseRight) return null;
+        // Offset from the cat on screen; sy grows downward so "up" = -dy.
+        const dx = this.mouseX - this.playerScreen.x;
+        const dy = this.mouseY - this.playerScreen.y;
+        if (dx * dx + dy * dy < MOUSE_DEAD_ZONE_SQ) return null;
+        const right = dx;
+        const up = -dy;
+        let x = right - up;
+        let z = -right - up;
+        const len = Math.sqrt(x * x + z * z);
+        return { x: x / len, z: z / len };
     }
 
     isDown(...codes) {
@@ -37,6 +83,7 @@ export class Input {
 
     endFrame() {
         this.pressed.clear();
+        this.mouseLeftJustPressed = false;
     }
 
     // Simulated input (used by src/debug/autotest.js).

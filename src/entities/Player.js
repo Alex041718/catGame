@@ -170,7 +170,13 @@ export class Player {
 
         // Movement with collision. X and Z are tested separately so the cat
         // slides along walls instead of stopping dead.
-        const move = input.getMoveVector();
+        let move = input.getMoveVector();
+        // Mouse fallback: hold right button and move the mouse to walk toward
+        // the pointer direction relative to the cat's screen position.
+        if (move.x === 0 && move.z === 0 && typeof input.mouseMoveVector === 'function') {
+            const mouse = input.mouseMoveVector();
+            if (mouse) move = mouse;
+        }
         this.isMoving = move.x !== 0 || move.z !== 0;
         if (this.isMoving) {
             const step = this.speed * dt;

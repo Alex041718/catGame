@@ -93,6 +93,25 @@ export async function runAutotest(game) {
             assert(Number.isFinite(player.position.x) && Number.isFinite(player.position.z), 'position is NaN');
         });
 
+        await step('mouse movement (right button + cursor)', async () => {
+            // Hold the right button with the cursor to the right of the cat:
+            // same world direction as pressing KeyD (screen right).
+            const input = game.input;
+            const before = { x: player.position.x, z: player.position.z };
+            input.mouseRight = true;
+            input.mouseX = input.playerScreen.x + 200;
+            input.mouseY = input.playerScreen.y;
+            await waitFrames(game, 10);
+            input.mouseRight = false;
+            const moved = Math.hypot(player.position.x - before.x, player.position.z - before.z);
+            assert(moved > 0.5, `moved only ${moved.toFixed(2)} units with the mouse`);
+            // With no right button held, the mouse must not move the cat.
+            const after = { x: player.position.x, z: player.position.z };
+            await waitFrames(game, 5);
+            const drift = Math.hypot(player.position.x - after.x, player.position.z - after.z);
+            assert(drift <= 0.01, `cat drifted ${drift.toFixed(2)} units without the mouse`);
+        });
+
         await step('player is blocked by obstacles', async () => {
             // Find a walkable tile whose west neighbour is blocked, then push west for 2 s.
             // Runs synchronously (no frame in between), with a fake input object.
